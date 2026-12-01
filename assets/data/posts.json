@@ -5,5 +5,26 @@
         "file": "./assets/markdown/posts/2026-10-08-hello.md",
         "excerpt": "随便写点什么，用来测试博客模块能不能正常跑起来。",
         "tags": ["测试", "博客"]
+    },
+    {
+        "title": "本地 LLM 部署与测试经验总结：从 vLLM 到 SGLang 的选型实录",
+        "date": "2026-11-16",
+        "file": "./assets/markdown/posts/2026-11-16-local-llm-deploy-notes.md",
+        "excerpt": "在 DGX Spark（GB10，128GB 统一内存）上先部署 vLLM 跑 qwen3-coder-next，压测与代码评测后换成 Coder390 + SGLang，速度和代码能力明显提升。含完整部署参数、评测数据与踩坑记录。",
+        "tags": ["LLM", "vLLM", "SGLang", "部署", "评测"]
+    },
+    {
+        "title": "SAG2 内网知识库部署方案（DGX Spark / GB10）",
+        "date": "2026-11-20",
+        "file": "./assets/markdown/posts/2026-11-20-sag2-intranet-knowledge-base.md",
+        "excerpt": "用 SAG-Wiki + 本地 LLM2Jev + Docker 搭建检索与问答全部不出内网的知识库：BM25 倒排 + Jev 决策模型多跳检索，建库不调 LLM、无需 embedding。含集中式与分布式两套架构、防火墙/代理排障实录。",
+        "tags": ["RAG", "知识库", "Docker", "SGLang", "检索"]
+    },
+    {
+        "title": "用量自动统计服务部署与调用说明",
+        "date": "2026-12-01",
+        "file": "./assets/markdown/posts/2026-12-01-usage-service-deployment.md",
+        "excerpt": "每天定时从 Docker 日志和 /metrics 解析 SGLang 服务的 token 用量与来源 IP，生成 Markdown/JSON 报告，再用一个只读 HTTP 服务对外提供查询。含 cron 配置、API 说明与调用示例。",
+        "tags": ["运维", "SGLang", "统计", "HTTP", "cron"]
     }
 ]
