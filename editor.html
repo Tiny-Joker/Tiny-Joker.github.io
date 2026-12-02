@@ -66,6 +66,14 @@
         .btn-publish { background: #1a7f37; color: #fff; }
         .btn-publish:disabled { background: #9aa5ae; cursor: not-allowed; }
         .btn-mini { padding: 4px 10px; font-size: 12px; font-weight: 500; }
+        .btn-stop { background: var(--danger); color: #fff; }
+        .btn-stop:disabled { background: #d8a9a4; cursor: not-allowed; }
+        .post-item { border-top: 1px solid var(--line); padding: 12px 0; }
+        .post-item:first-child { border-top: 0; }
+        .post-editing { background: #fffdf5; border-left: 3px solid #e0a800; padding-left: 12px; }
+        .post-head { font-size: 14px; font-weight: 600; color: var(--text); }
+        .post-excerpt { color: var(--muted); font-size: 13px; margin: 4px 0; }
+        .post-tags { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
         .btn-edit { background: var(--accent-soft); color: var(--accent); }
         .btn-del { background: #fdecea; color: var(--danger); }
         .status {
@@ -115,8 +123,9 @@
             <div class="row" style="align-items:center">
                 <span class="status" id="status"><span class="dot"></span> 检测中…</span>
                 <button class="btn-ghost" id="retryBtn" style="flex:0 0 auto">重新检测</button>
+                <button class="btn-stop" id="stopBtn" style="flex:0 0 auto" disabled>停止服务</button>
             </div>
-            <p class="hint">已固定写入 <code>D:\文件\自己\page\Tiny-Joker.github.io\assets\data\notes.md</code>，无需选择文件夹。没连上就双击项目根目录的 <code>start-editor.bat</code>。</p>
+            <p class="hint">已固定写入 <code>D:\文件\自己\page\Tiny-Joker.github.io\assets\data\notes.md</code>，无需选择文件夹。没连上就双击项目根目录的 <code>start-editor.bat</code>。点「停止服务」会直接关闭后端 python 进程并释放端口。</p>
         </div>
 
         <div class="card">
@@ -153,6 +162,38 @@
         </div>
 
         <div class="card">
+            <h2>文章管理 <span id="postCount" style="color:var(--muted);font-weight:400"></span></h2>
+            <p class="hint" style="margin-top:0">对 <code>assets/markdown/posts/</code> 下的文章做增删改查，改动写入 <code>posts.json</code> 与对应 <code>.md</code>，再点下方发布即可上线。</p>
+
+            <div id="postList"><p class="hint">连接后显示。</p></div>
+
+            <hr style="border:0;border-top:1px solid var(--line);margin:18px 0" />
+            <h2 id="postFormTitle">新增文章</h2>
+            <div id="postEditingBanner"></div>
+            <div class="row">
+                <div>
+                    <label for="postTitle">标题</label>
+                    <input type="text" id="postTitle" placeholder="文章标题" />
+                </div>
+                <div>
+                    <label for="postDate">日期</label>
+                    <input type="date" id="postDate" />
+                </div>
+            </div>
+            <label for="postExcerpt" style="margin-top:14px">摘要（留空则取正文前 80 字）</label>
+            <input type="text" id="postExcerpt" placeholder="一句话简介" />
+            <label for="postTags" style="margin-top:10px">标签（用逗号或空格分隔）</label>
+            <input type="text" id="postTags" placeholder="LLM, 部署, 评测" />
+            <label for="postBody" style="margin-top:10px">正文（Markdown，首行建议写 H1 标题）</label>
+            <textarea id="postBody" placeholder="# 标题&#10;&#10;正文内容……" style="min-height:220px"></textarea>
+            <div class="row" style="margin-top:14px">
+                <button class="btn-primary" id="postSaveBtn" disabled>保存到本地</button>
+                <button class="btn-ghost" id="postClearBtn">清空</button>
+            </div>
+            <div class="msg" id="postMsg"></div>
+        </div>
+
+        <div class="card">
             <h2>一键发布到线上</h2>
             <p class="hint" style="margin-top:0">执行 <code>git add -A → commit</code>；勾选下方「同时推送」则额外执行 <code>git push</code>。</p>
             <label for="commitInput" style="margin-top:12px">提交说明</label>
@@ -171,8 +212,9 @@
             <ol class="steps">
                 <li>双击项目根目录的 <code>start-editor.bat</code>，会自动启动本地服务并打开本页面。</li>
                 <li>填类型、日期、内容，点保存——即时写入 <code>notes.md</code>；已记录的碎片可编辑、删除。</li>
+                <li>写文章：在「文章管理」里填标题、日期、正文，保存后生成 <code>assets/markdown/posts/</code> 下的 <code>.md</code>，并写入 <code>posts.json</code>。</li>
                 <li>攒够了想上线：填提交说明，点「发布到 GitHub」，约一分钟后线上可见。</li>
-                <li>用完想关服务：任务管理器结束 <code>python.exe</code>，或直接重启电脑。</li>
+                <li>用完想关服务：点页面右上角的「停止服务」，会自动结束 python 进程并释放端口。</li>
             </ol>
         </div>
     </div>
@@ -201,7 +243,20 @@
                 commit: document.getElementById("commitInput"),
                 pushCheck: document.getElementById("pushCheck"),
                 publish: document.getElementById("publishBtn"),
-                publishResult: document.getElementById("publishResult")
+                publishResult: document.getElementById("publishResult"),
+                stop: document.getElementById("stopBtn"),
+                postList: document.getElementById("postList"),
+                postCount: document.getElementById("postCount"),
+                postFormTitle: document.getElementById("postFormTitle"),
+                postBanner: document.getElementById("postEditingBanner"),
+                postTitle: document.getElementById("postTitle"),
+                postDate: document.getElementById("postDate"),
+                postExcerpt: document.getElementById("postExcerpt"),
+                postTags: document.getElementById("postTags"),
+                postBody: document.getElementById("postBody"),
+                postSave: document.getElementById("postSaveBtn"),
+                postClear: document.getElementById("postClearBtn"),
+                postMsg: document.getElementById("postMsg")
             };
 
             function today() {
@@ -353,13 +408,18 @@
                     connected = true;
                     el.save.disabled = false;
                     el.publish.disabled = false;
+                    el.stop.disabled = false;
+                    el.postSave.disabled = false;
                     setStatus("已连接本地服务", "ok");
                     setMsg("");
                     await refresh();
+                    refreshPosts().catch(function () { /* 文章加载失败不阻断 */ });
                 } catch (e) {
                     connected = false;
                     el.save.disabled = true;
                     el.publish.disabled = true;
+                    el.stop.disabled = true;
+                    el.postSave.disabled = true;
                     setStatus("未连接 · 请先运行 start-editor.bat", "bad");
                     el.list.innerHTML = '<p class="hint">连不上本地服务。</p>';
                     setMsg("连不上本地服务：" + e.message + "。请双击项目根目录的 start-editor.bat。", "bad");
@@ -410,6 +470,175 @@
                 el.publishResult.innerHTML = html;
             }
 
+            el.stop.addEventListener("click", async function () {
+                if (!window.confirm("确定要停止本地服务吗？\n\n将关闭后端 python 进程并释放端口。")) return;
+                el.stop.disabled = true;
+                el.stop.textContent = "停止中…";
+                try {
+                    var res = await fetch("./api/shutdown", { method: "POST" });
+                    if (!res.ok) throw new Error("HTTP " + res.status);
+                    setStatus("服务已停止，端口已释放", "ok");
+                    el.stop.textContent = "已停止";
+                } catch (e) {
+                    // 服务退出时连接可能直接断开，属正常
+                    setStatus("服务已停止", "ok");
+                    el.stop.textContent = "已停止";
+                }
+            });
+
+            // ===== 文章增删改查 =====
+            var postsCache = [];
+            var postEditingIndex = -1;
+
+            function setPostMsg(text, cls) {
+                el.postMsg.textContent = text || "";
+                el.postMsg.className = "msg" + (cls ? " " + cls : "");
+            }
+
+            function resetPostForm() {
+                postEditingIndex = -1;
+                el.postFormTitle.textContent = "新增文章";
+                el.postBanner.innerHTML = "";
+                el.postTitle.value = "";
+                el.postDate.value = today();
+                el.postExcerpt.value = "";
+                el.postTags.value = "";
+                el.postBody.value = "";
+                el.postSave.textContent = "保存到本地";
+            }
+
+            function startPostEdit(index) {
+                var p = postsCache[index];
+                if (!p) return;
+                postEditingIndex = index;
+                el.postFormTitle.textContent = "编辑文章";
+                el.postBanner.innerHTML = '<div class="editing-banner">正在编辑《' + esc(p.title) + "》" +
+                    '<button class="btn-ghost" id="cancelPostEditBtn">取消编辑</button></div>';
+                document.getElementById("cancelPostEditBtn").addEventListener("click", function () {
+                    resetPostForm();
+                    setPostMsg("");
+                });
+                el.postTitle.value = p.title;
+                el.postDate.value = p.date;
+                el.postExcerpt.value = p.excerpt || "";
+                el.postTags.value = (p.tags || []).join(", ");
+                // 正文需从该 md 文件取
+                fetch(p.file, { cache: "no-store" })
+                    .then(function (r) { return r.text(); })
+                    .then(function (text) { el.postBody.value = text; })
+                    .catch(function () { el.postBody.value = ""; });
+                el.postSave.textContent = "更新这篇文章";
+                el.postBody.scrollIntoView({ behavior: "smooth", block: "center" });
+            }
+
+            function deletePost(index) {
+                var p = postsCache[index];
+                if (!p) return;
+                if (!window.confirm("确定删除这篇文章？\n\n" + p.title + "\n（将同时删除对应的 .md 文件）")) return;
+                postAction("delete", { index: index }).then(function (res) {
+                    if (res.ok) {
+                        if (postEditingIndex === index) resetPostForm();
+                        else if (postEditingIndex > index) postEditingIndex--;
+                        setPostMsg(res.msg, "ok");
+                        refreshPosts();
+                    } else setPostMsg(res.msg, "bad");
+                }).catch(function (e) { setPostMsg("删除失败：" + e.message, "bad"); });
+            }
+
+            function renderPostList(posts) {
+                postsCache = posts;
+                el.postCount.textContent = "(" + posts.length + ")";
+                if (!posts.length) {
+                    el.postList.innerHTML = '<p class="hint">还没有文章，写一篇试试。</p>';
+                    return;
+                }
+                el.postList.innerHTML = posts.map(function (p, i) {
+                    var editing = (i === postEditingIndex) ? " post-editing" : "";
+                    var tags = (p.tags || []).map(function (t) { return '<span class="note-tag">' + esc(t) + "</span> "; }).join("");
+                    return '<div class="post-item' + editing + '">' +
+                        '<div class="post-head">' + esc(p.title) + "</div>" +
+                        '<div class="post-excerpt">' + esc(p.excerpt || "") + "</div>" +
+                        '<div class="post-tags">' + esc(p.date) + "　" + tags + "</div>" +
+                        '<div class="note-actions">' +
+                        '<button class="btn-mini btn-edit" data-pact="edit" data-index="' + i + '">编辑</button>' +
+                        '<button class="btn-mini btn-del" data-pact="del" data-index="' + i + '">删除</button>' +
+                        "</div></div>";
+                }).join("");
+                el.postList.querySelectorAll("button[data-pact]").forEach(function (btn) {
+                    btn.addEventListener("click", function () {
+                        var idx = parseInt(btn.getAttribute("data-index"), 10);
+                        if (btn.getAttribute("data-pact") === "edit") startPostEdit(idx);
+                        else deletePost(idx);
+                    });
+                });
+            }
+
+            function refreshPosts() {
+                return fetch("./api/posts", { cache: "no-store" })
+                    .then(function (r) {
+                        if (!r.ok) throw new Error("HTTP " + r.status);
+                        return r.json();
+                    })
+                    .then(function (data) {
+                        if (!data.ok) throw new Error(data.error || "读取失败");
+                        renderPostList(data.posts);
+                    });
+            }
+
+            function postAction(action, extra) {
+                var body = { action: action };
+                Object.keys(extra).forEach(function (k) { body[k] = extra[k]; });
+                return fetch("./api/posts", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(body)
+                }).then(function (r) {
+                    if (!r.ok) throw new Error("HTTP " + r.status);
+                    return r.json();
+                });
+            }
+
+            el.postSave.addEventListener("click", async function () {
+                if (!connected) { setPostMsg("本地服务没连上。", "bad"); return; }
+                var title = el.postTitle.value.trim();
+                var body = el.postBody.value.trim();
+                if (!title || !body) { setPostMsg("标题和正文都要填。", "bad"); return; }
+                var tags = el.postTags.value.split(/[,，\s]+/).filter(Boolean);
+                var payload = {
+                    title: title,
+                    date: el.postDate.value || today(),
+                    excerpt: el.postExcerpt.value.trim(),
+                    tags: tags,
+                    body: clean(body)
+                };
+                el.postSave.disabled = true;
+                try {
+                    if (postEditingIndex >= 0) payload.index = postEditingIndex;
+                    var res = await postAction(postEditingIndex >= 0 ? "update" : "create", payload);
+                    if (!res.ok) { setPostMsg(res.msg, "bad"); return; }
+                    var wasEditing = postEditingIndex >= 0;
+                    resetPostForm();
+                    setPostMsg(wasEditing ? "已更新文章。" : "已新增文章。", "ok");
+                    refreshPosts();
+                } catch (e) {
+                    setPostMsg("保存失败：" + e.message, "bad");
+                } finally {
+                    el.postSave.disabled = false;
+                }
+            });
+
+            el.postClear.addEventListener("click", function () {
+                if (postEditingIndex >= 0) resetPostForm();
+                else {
+                    el.postTitle.value = "";
+                    el.postDate.value = today();
+                    el.postExcerpt.value = "";
+                    el.postTags.value = "";
+                    el.postBody.value = "";
+                }
+                setPostMsg("");
+            });
+
             el.publish.addEventListener("click", async function () {
                 if (!connected) { setMsg("本地服务没连上，先运行 start-editor.bat。", "bad"); return; }
                 var pushMsg = el.pushCheck.checked ? " git add / commit / push。" : " git add / commit（不 push，可稍后手动推送）。";
@@ -435,6 +664,7 @@
             });
 
             el.date.value = today();
+            el.postDate.value = today();
             probe();
         })();
     </script>
