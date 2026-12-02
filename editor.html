@@ -63,6 +63,11 @@
         .btn-primary { background: var(--accent); color: #fff; }
         .btn-primary:disabled { background: #b9c2cc; cursor: not-allowed; }
         .btn-ghost { background: var(--accent-soft); color: var(--accent); }
+        .btn-publish { background: #1a7f37; color: #fff; }
+        .btn-publish:disabled { background: #9aa5ae; cursor: not-allowed; }
+        .btn-mini { padding: 4px 10px; font-size: 12px; font-weight: 500; }
+        .btn-edit { background: var(--accent-soft); color: var(--accent); }
+        .btn-del { background: #fdecea; color: var(--danger); }
         .status {
             display: inline-flex;
             align-items: center;
@@ -82,18 +87,28 @@
         .msg.bad { color: var(--danger); }
         .note-item { border-top: 1px solid var(--line); padding: 12px 0; }
         .note-item:first-child { border-top: 0; }
-        .note-head { font-size: 12px; color: var(--muted); margin-bottom: 4px; }
-        .note-tag { display: inline-block; padding: 1px 8px; border-radius: 20px; background: var(--accent-soft); color: var(--accent); margin-right: 8px; }
-        .note-body { white-space: pre-wrap; word-break: break-word; }
+        .note-editing { background: #fffdf5; border-left: 3px solid #e0a800; padding-left: 12px; }
+        .note-head { font-size: 12px; color: var(--muted); margin-bottom: 4px; display: flex; align-items: center; gap: 8px; }
+        .note-tag { display: inline-block; padding: 1px 8px; border-radius: 20px; background: var(--accent-soft); color: var(--accent); }
+        .note-body { white-space: pre-wrap; word-break: break-word; margin: 6px 0; }
+        .note-actions { display: flex; gap: 8px; margin-top: 8px; }
         code { background: #f3f4f6; padding: 1px 5px; border-radius: 4px; font-size: 12px; }
         .steps { color: var(--muted); font-size: 13px; }
         .steps li { margin-bottom: 6px; }
+        .publish-result { margin-top: 12px; font-size: 12px; }
+        .publish-step { background: #f6f8fa; border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; margin-bottom: 6px; }
+        .publish-step b { color: var(--text); }
+        .publish-step pre { margin: 6px 0 0; white-space: pre-wrap; word-break: break-word; color: var(--muted); font-size: 12px; }
+        .publish-step.ok b { color: var(--ok); }
+        .publish-step.bad b { color: var(--danger); }
+        .editing-banner { background: #fff8e1; border: 1px solid #f0d98c; color: #7a5b00; border-radius: 8px; padding: 8px 12px; margin-bottom: 12px; font-size: 13px; }
+        .editing-banner button { padding: 2px 8px; font-size: 12px; margin-left: 8px; }
     </style>
 </head>
 <body>
     <div class="wrap">
         <h1>碎片速记 · 本地写入</h1>
-        <p class="lead">在网页里写，点保存直接写入本地项目文件夹，之后你自己 git push 上线。数据存成 <code>assets/data/notes.md</code>，纯文本、明文、可 diff。</p>
+        <p class="lead">在网页里写，点保存直接写入本地项目文件夹，之后可一键发布上线。数据存成 <code>assets/data/notes.md</code>，纯文本、明文、可 diff。</p>
 
         <div class="card">
             <h2>连接状态</h2>
@@ -105,7 +120,8 @@
         </div>
 
         <div class="card">
-            <h2>写一条碎片</h2>
+            <h2 id="formTitle">写一条碎片</h2>
+            <div id="editingBanner"></div>
             <div class="row">
                 <div>
                     <label for="typeSel">类型</label>
@@ -137,11 +153,22 @@
         </div>
 
         <div class="card">
+            <h2>一键发布到线上</h2>
+            <p class="hint" style="margin-top:0">点一下自动执行 <code>git add -A → commit → push</code>，等同你在终端手动操作。需要本机已配置好 GitHub 凭据。</p>
+            <label for="commitInput" style="margin-top:12px">提交说明</label>
+            <input type="text" id="commitInput" placeholder="碎片更新" />
+            <div class="row" style="margin-top:12px">
+                <button class="btn-publish" id="publishBtn" disabled>发布到 GitHub</button>
+            </div>
+            <div class="publish-result" id="publishResult"></div>
+        </div>
+
+        <div class="card">
             <h2>使用说明</h2>
             <ol class="steps">
                 <li>双击项目根目录的 <code>start-editor.bat</code>，会自动启动本地服务并打开本页面。</li>
-                <li>填类型、日期、内容，点保存——内容即时写入本地 <code>notes.md</code>，不用选文件夹。</li>
-                <li>在终端执行 <code>git add -A &amp;&amp; git commit -m "碎片" &amp;&amp; git push</code>，约一分钟后线上可见。</li>
+                <li>填类型、日期、内容，点保存——即时写入 <code>notes.md</code>；已记录的碎片可编辑、删除。</li>
+                <li>攒够了想上线：填提交说明，点「发布到 GitHub」，约一分钟后线上可见。</li>
                 <li>用完想关服务：任务管理器结束 <code>python.exe</code>，或直接重启电脑。</li>
             </ol>
         </div>
@@ -152,10 +179,14 @@
             "use strict";
             var MARK = "note|";
             var connected = false;
+            var notesCache = [];
+            var editingIndex = -1;
 
             var el = {
                 status: document.getElementById("status"),
                 retry: document.getElementById("retryBtn"),
+                formTitle: document.getElementById("formTitle"),
+                banner: document.getElementById("editingBanner"),
                 type: document.getElementById("typeSel"),
                 date: document.getElementById("dateInput"),
                 content: document.getElementById("contentInput"),
@@ -163,7 +194,10 @@
                 clear: document.getElementById("clearBtn"),
                 msg: document.getElementById("msg"),
                 list: document.getElementById("list"),
-                count: document.getElementById("count")
+                count: document.getElementById("count"),
+                commit: document.getElementById("commitInput"),
+                publish: document.getElementById("publishBtn"),
+                publishResult: document.getElementById("publishResult")
             };
 
             function today() {
@@ -200,7 +234,7 @@
                     if (end < 0) continue;
                     var meta = seg.slice(0, end).trim().split("|");
                     var body = seg.slice(end + 3).trim();
-                    out.push({ date: meta[0] || "", type: meta[1] || "随笔", body: body });
+                    out.push({ date: (meta[0] || "").trim(), type: (meta[1] || "随笔").trim(), body: body });
                 }
                 return out;
             }
@@ -211,17 +245,73 @@
                 }).join("\n");
             }
 
+            function resetForm() {
+                editingIndex = -1;
+                el.formTitle.textContent = "写一条碎片";
+                el.banner.innerHTML = "";
+                el.type.value = "TIL";
+                el.date.value = today();
+                el.content.value = "";
+                el.save.textContent = "保存到 notes.md";
+            }
+
+            function startEdit(index) {
+                var n = notesCache[index];
+                if (!n) return;
+                editingIndex = index;
+                el.formTitle.textContent = "编辑碎片";
+                el.banner.innerHTML = '<div class="editing-banner">正在编辑第 ' + (index + 1) + ' 条碎片' +
+                    '<button class="btn-ghost" id="cancelEditBtn">取消编辑</button></div>';
+                document.getElementById("cancelEditBtn").addEventListener("click", function () {
+                    resetForm();
+                    setMsg("");
+                });
+                el.type.value = n.type;
+                el.date.value = n.date;
+                el.content.value = n.body;
+                el.save.textContent = "更新这条碎片";
+                el.content.focus();
+                el.content.scrollIntoView({ behavior: "smooth", block: "center" });
+            }
+
+            function deleteNote(index) {
+                var n = notesCache[index];
+                if (!n) return;
+                if (!window.confirm("确定删除这条碎片？\n\n" + n.date + " · " + n.type + "\n" + n.body.slice(0, 60))) return;
+                var next = notesCache.filter(function (_, i) { return i !== index; });
+                persist(next).then(function () {
+                    if (editingIndex === index) resetForm();
+                    else if (editingIndex > index) editingIndex--;
+                    setMsg("已删除该碎片。", "ok");
+                }).catch(function (e) {
+                    setMsg("删除失败：" + e.message, "bad");
+                });
+            }
+
             function renderList(notes) {
+                notesCache = notes;
                 el.count.textContent = "(" + notes.length + ")";
                 if (!notes.length) {
                     el.list.innerHTML = '<p class="hint">还没有碎片，写一条试试。</p>';
                     return;
                 }
-                el.list.innerHTML = notes.map(function (n) {
-                    return '<div class="note-item">' +
+                el.list.innerHTML = notes.map(function (n, i) {
+                    var editing = (i === editingIndex) ? " note-editing" : "";
+                    return '<div class="note-item' + editing + '" data-index="' + i + '">' +
                         '<div class="note-head"><span class="note-tag">' + esc(n.type) + "</span>" + esc(n.date) + "</div>" +
-                        '<div class="note-body">' + esc(n.body) + "</div></div>";
+                        '<div class="note-body">' + esc(n.body) + "</div>" +
+                        '<div class="note-actions">' +
+                        '<button class="btn-mini btn-edit" data-act="edit" data-index="' + i + '">编辑</button>' +
+                        '<button class="btn-mini btn-del" data-act="del" data-index="' + i + '">删除</button>' +
+                        "</div></div>";
                 }).join("");
+                el.list.querySelectorAll("button[data-act]").forEach(function (btn) {
+                    btn.addEventListener("click", function () {
+                        var idx = parseInt(btn.getAttribute("data-index"), 10);
+                        if (btn.getAttribute("data-act") === "edit") startEdit(idx);
+                        else deleteNote(idx);
+                    });
+                });
             }
 
             async function apiGet(path) {
@@ -237,6 +327,19 @@
                 renderList(parseNotes(data.content));
             }
 
+            async function persist(nextNotes) {
+                var payload = serialize(nextNotes);
+                var res = await fetch("./api/notes", {
+                    method: "POST",
+                    headers: { "Content-Type": "text/plain; charset=utf-8" },
+                    body: payload
+                });
+                if (!res.ok) throw new Error("HTTP " + res.status);
+                var ack = await res.json();
+                if (!ack.ok) throw new Error(ack.error || "写入失败");
+                await refresh();
+            }
+
             async function probe() {
                 setStatus("检测中…", "");
                 try {
@@ -245,12 +348,14 @@
                     if (!data.ok) throw new Error("服务异常");
                     connected = true;
                     el.save.disabled = false;
+                    el.publish.disabled = false;
                     setStatus("已连接本地服务", "ok");
                     setMsg("");
                     await refresh();
                 } catch (e) {
                     connected = false;
                     el.save.disabled = true;
+                    el.publish.disabled = true;
                     setStatus("未连接 · 请先运行 start-editor.bat", "bad");
                     el.list.innerHTML = '<p class="hint">连不上本地服务。</p>';
                     setMsg("连不上本地服务：" + e.message + "。请双击项目根目录的 start-editor.bat。", "bad");
@@ -264,35 +369,64 @@
                 if (!body) { setMsg("先写点内容再保存。", "bad"); return; }
                 if (!connected) { setMsg("本地服务没连上，先运行 start-editor.bat。", "bad"); return; }
                 try {
-                    var res = await apiGet("./api/notes");
-                    var data = await res.json();
-                    if (!data.ok) throw new Error(data.error || "读取失败");
-                    var notes = parseNotes(data.content);
-                    notes.unshift({
+                    var note = {
                         date: el.date.value || today(),
                         type: el.type.value,
                         body: clean(body)
-                    });
-                    var payload = serialize(notes);
-                    var saveRes = await fetch("./api/notes", {
-                        method: "POST",
-                        headers: { "Content-Type": "text/plain; charset=utf-8" },
-                        body: payload
-                    });
-                    if (!saveRes.ok) throw new Error("HTTP " + saveRes.status);
-                    var ack = await saveRes.json();
-                    if (!ack.ok) throw new Error(ack.error || "写入失败");
-                    el.content.value = "";
-                    setMsg("已写入 assets/data/notes.md。记得 git push 才会上线。", "ok");
-                    await refresh();
+                    };
+                    var next;
+                    if (editingIndex >= 0 && editingIndex < notesCache.length) {
+                        next = notesCache.slice();
+                        next[editingIndex] = note;
+                    } else {
+                        next = [note].concat(notesCache);
+                    }
+                    var wasEditing = editingIndex >= 0;
+                    await persist(next);
+                    resetForm();
+                    setMsg(wasEditing ? "已更新该碎片。" : "已写入 assets/data/notes.md。", "ok");
                 } catch (e) {
                     setMsg("保存失败：" + e.message, "bad");
                 }
             });
 
             el.clear.addEventListener("click", function () {
-                el.content.value = "";
+                if (editingIndex >= 0) resetForm();
+                else { el.content.value = ""; }
                 setMsg("");
+            });
+
+            function renderPublishResult(result) {
+                var html = '<div class="publish-step ' + (result.ok ? "ok" : "bad") + '"><b>' +
+                    (result.ok ? "✓ " : "✗ ") + esc(result.msg) + "</b></div>";
+                (result.steps || []).forEach(function (s) {
+                    html += '<div class="publish-step ' + (s.code === 0 ? "ok" : "bad") + '"><b>' +
+                        (s.code === 0 ? "✓ " : "✗ ") + esc(s.name) + "</b><pre>" + esc(s.out) + "</pre></div>";
+                });
+                el.publishResult.innerHTML = html;
+            }
+
+            el.publish.addEventListener("click", async function () {
+                if (!connected) { setMsg("本地服务没连上，先运行 start-editor.bat。", "bad"); return; }
+                if (!window.confirm("确定要发布到 GitHub 吗？\n\n将执行 git add / commit / push。")) return;
+                el.publish.disabled = true;
+                el.publish.textContent = "发布中…";
+                el.publishResult.innerHTML = '<div class="publish-step"><b>正在执行 git 命令，请稍候…</b></div>';
+                try {
+                    var res = await fetch("./api/publish", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ message: el.commit.value.trim() || "碎片更新" })
+                    });
+                    if (!res.ok) throw new Error("HTTP " + res.status);
+                    var result = await res.json();
+                    renderPublishResult(result);
+                } catch (e) {
+                    el.publishResult.innerHTML = '<div class="publish-step bad"><b>✗ 发布请求失败：' + esc(e.message) + "</b></div>";
+                } finally {
+                    el.publish.disabled = false;
+                    el.publish.textContent = "发布到 GitHub";
+                }
             });
 
             el.date.value = today();

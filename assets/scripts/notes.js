@@ -25,8 +25,9 @@
     }
 
     function renderFeed(root, notes) {
+        var nav = (typeof window.blogNavBar === "function") ? window.blogNavBar("notes") : "";
         if (!notes.length) {
-            root.innerHTML = '<h2 class="blog-h2"><i class="fa-solid fa-bolt"></i> 动态</h2><p class="blog-empty">还没有碎片，去 editor.html 写一条吧~</p>';
+            root.innerHTML = nav + '<h2 class="blog-h2"><i class="fa-solid fa-bolt"></i> 动态</h2><p class="blog-empty">还没有碎片，去 editor.html 写一条吧~</p>';
             return;
         }
         var items = notes.map(function (n) {
@@ -39,7 +40,6 @@
                 "</li>"
             );
         }).join("");
-        var nav = (typeof window.blogNavBar === "function") ? window.blogNavBar("notes") : "";
         root.innerHTML =
             nav +
             '<h2 class="blog-h2"><i class="fa-solid fa-bolt"></i> 动态</h2>' +

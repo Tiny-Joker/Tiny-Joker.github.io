@@ -10,6 +10,7 @@
 import io
 import json
 import os
+import subprocess
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse
 
@@ -17,6 +18,10 @@ BASE = os.path.dirname(os.path.abspath(__file__))
 NOTES = os.path.join(BASE, "assets", "data", "notes.md")
 EDITOR = os.path.join(BASE, "editor.html")
 PORT = 8788
+
+# git 命令环境：禁止交互式账号密码输入（避免卡死），用本机已缓存的凭据
+GIT_ENV = os.environ.copy()
+GIT_ENV["GIT_TERMINAL_PROMPT"] = "0"
 
 
 def read_notes():
@@ -30,6 +35,62 @@ def write_notes(content):
     os.makedirs(os.path.dirname(NOTES), exist_ok=True)
     with io.open(NOTES, "w", encoding="utf-8", newline="\n") as f:
         f.write(content)
+
+
+def run_git(args, timeout=120):
+    """在项目根目录执行一条 git 命令，返回 (返回码, 合并输出)。"""
+    try:
+        p = subprocess.run(
+            ["git"] + args,
+            cwd=BASE,
+            env=GIT_ENV,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            timeout=timeout,
+        )
+        out = p.stdout.decode("utf-8", "replace").strip()
+        return p.returncode, out
+    except subprocess.TimeoutExpired:
+        return -1, "命令超时（%d 秒）" % timeout
+    except FileNotFoundError:
+        return -1, "找不到 git，请确认已安装 Git 并加入 PATH"
+    except Exception as e:
+        return -1, "执行异常：%s" % e
+
+
+def do_publish(message):
+    """按顺序执行 add -> commit -> push，逐步记录结果。"""
+    message = (message or "碎片更新").strip()[:100]
+    steps = []
+
+    code, out = run_git(["add", "-A"])
+    steps.append({"name": "git add -A", "code": code, "out": out or "(无输出)"})
+    if code != 0:
+        return {"ok": False, "steps": steps, "msg": "暂存失败"}
+
+    # 用 UTF-8 临时文件传 message，避免 Windows 下 argv 中文乱码
+    msg_file = os.path.join(BASE, ".git_commit_msg.tmp")
+    try:
+        with io.open(msg_file, "w", encoding="utf-8", newline="\n") as f:
+            f.write(message)
+        # 没有改动时 commit 会返回 1，属正常情况，继续尝试 push
+        code, out = run_git(["commit", "-F", msg_file])
+    finally:
+        if os.path.exists(msg_file):
+            try:
+                os.remove(msg_file)
+            except Exception:
+                pass
+    steps.append({"name": "git commit", "code": code, "out": out or "(无输出)"})
+    if code != 0 and "nothing to commit" not in out and "no changes added" not in out:
+        return {"ok": False, "steps": steps, "msg": "提交失败（可能是 git 未配置用户名/邮箱）"}
+
+    code, out = run_git(["push", "origin", "main"], timeout=180)
+    steps.append({"name": "git push", "code": code, "out": out or "(无输出)"})
+    if code != 0:
+        return {"ok": False, "steps": steps, "msg": "推送失败（检查网络 / GitHub 凭据）"}
+
+    return {"ok": True, "steps": steps, "msg": "已推送，约 1 分钟后线上可见"}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -49,6 +110,9 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+    def _send_json(self, code, obj):
+        self._send(code, json.dumps(obj, ensure_ascii=False), "application/json; charset=utf-8")
+
     def do_OPTIONS(self):
         self._send(204, "")
 
@@ -58,34 +122,43 @@ class Handler(BaseHTTPRequestHandler):
             with io.open(EDITOR, "r", encoding="utf-8") as f:
                 self._send(200, f.read(), "text/html; charset=utf-8")
         elif path == "/api/notes":
-            payload = json.dumps({"ok": True, "content": read_notes()}, ensure_ascii=False)
-            self._send(200, payload, "application/json; charset=utf-8")
+            self._send_json(200, {"ok": True, "content": read_notes()})
         elif path == "/api/ping":
-            payload = json.dumps({"ok": True, "notes": NOTES}, ensure_ascii=False)
-            self._send(200, payload, "application/json; charset=utf-8")
+            self._send_json(200, {"ok": True, "notes": NOTES})
         else:
             self._send(404, "Not Found")
 
     def do_POST(self):
         path = urlparse(self.path).path
-        if path != "/api/notes":
-            self._send(404, "Not Found")
-            return
         try:
             n = int(self.headers.get("Content-Length", "0"))
         except ValueError:
             n = 0
-        if n <= 0 or n > 2 * 1024 * 1024:
-            self._send(413, json.dumps({"ok": False, "error": "invalid size"}, ensure_ascii=False),
-                       "application/json; charset=utf-8")
+
+        if path == "/api/notes":
+            if n <= 0 or n > 2 * 1024 * 1024:
+                self._send_json(413, {"ok": False, "error": "invalid size"})
+                return
+            raw = self.rfile.read(n).decode("utf-8", "replace")
+            try:
+                write_notes(raw)
+                self._send_json(200, {"ok": True})
+            except Exception as e:
+                self._send_json(500, {"ok": False, "error": str(e)})
             return
-        raw = self.rfile.read(n).decode("utf-8", "replace")
-        try:
-            write_notes(raw)
-            self._send(200, json.dumps({"ok": True}, ensure_ascii=False), "application/json; charset=utf-8")
-        except Exception as e:
-            self._send(500, json.dumps({"ok": False, "error": str(e)}, ensure_ascii=False),
-                       "application/json; charset=utf-8")
+
+        if path == "/api/publish":
+            raw = self.rfile.read(n).decode("utf-8", "replace") if n > 0 else "{}"
+            try:
+                payload = json.loads(raw)
+            except Exception:
+                payload = {}
+            message = payload.get("message", "碎片更新")
+            result = do_publish(message)
+            self._send_json(200, result)
+            return
+
+        self._send(404, "Not Found")
 
     def log_message(self, fmt, *args):
         pass  # 静默，避免刷屏
