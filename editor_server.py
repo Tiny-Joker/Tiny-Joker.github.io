@@ -11,6 +11,7 @@ import io
 import json
 import os
 import subprocess
+import tempfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse
 
@@ -68,19 +69,19 @@ def do_publish(message):
     if code != 0:
         return {"ok": False, "steps": steps, "msg": "暂存失败"}
 
-    # 用 UTF-8 临时文件传 message，避免 Windows 下 argv 中文乱码
-    msg_file = os.path.join(BASE, ".git_commit_msg.tmp")
+    # 用系统临时目录下的 UTF-8 文件传 message，避免 Windows 下 argv 中文乱码，
+    # 同时避免临时文件落在仓库根目录被 git add -A 收走 / 进程异常退出时残留。
+    fd, msg_file = tempfile.mkstemp(prefix="git_commit_msg_", suffix=".tmp")
     try:
-        with io.open(msg_file, "w", encoding="utf-8", newline="\n") as f:
+        with io.open(fd, "w", encoding="utf-8", newline="\n") as f:
             f.write(message)
         # 没有改动时 commit 会返回 1，属正常情况，继续尝试 push
         code, out = run_git(["commit", "-F", msg_file])
     finally:
-        if os.path.exists(msg_file):
-            try:
-                os.remove(msg_file)
-            except Exception:
-                pass
+        try:
+            os.remove(msg_file)
+        except Exception:
+            pass
     steps.append({"name": "git commit", "code": code, "out": out or "(无输出)"})
     if code != 0 and "nothing to commit" not in out and "no changes added" not in out:
         return {"ok": False, "steps": steps, "msg": "提交失败（可能是 git 未配置用户名/邮箱）"}
