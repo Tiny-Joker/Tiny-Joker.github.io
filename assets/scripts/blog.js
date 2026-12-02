@@ -29,9 +29,21 @@
         });
     }
 
+    function navBar(active) {
+        var postCls = active === "posts" ? " active" : "";
+        var noteCls = active === "notes" ? " active" : "";
+        return (
+            '<nav class="blog-nav">' +
+            '<a href="#!/posts" class="blog-nav-item' + postCls + '"><i class="fa-solid fa-book-open"></i> 文章</a>' +
+            '<a href="#!/notes" class="blog-nav-item' + noteCls + '"><i class="fa-solid fa-bolt"></i> 动态</a>' +
+            "</nav>"
+        );
+    }
+    window.blogNavBar = navBar;
+
     function renderList(posts) {
         if (!posts || !posts.length) {
-            root.innerHTML = '<p class="blog-empty">还没有文章哦~</p>';
+            root.innerHTML = navBar("posts") + '<p class="blog-empty">还没有文章哦~</p>';
             return;
         }
         var items = posts.map(function (p) {
@@ -52,6 +64,7 @@
         }).join("");
 
         root.innerHTML =
+            navBar("posts") +
             '<h2 class="blog-h2"><i class="fa-solid fa-book-open"></i> 文章</h2>' +
             '<ul class="post-list">' + items + "</ul>";
     }
@@ -78,6 +91,12 @@
         if (hash.indexOf("#!/post/") === 0) {
             var file = decodeURIComponent(hash.slice("#!/post/".length));
             renderPost(file).catch(showError);
+        } else if (hash.indexOf("#!/notes") === 0) {
+            if (typeof window.renderNotesFeed === "function") {
+                window.renderNotesFeed(root).catch(showError);
+            } else {
+                showError("动态模块未加载");
+            }
         } else {
             loadPosts().then(renderList).catch(showError);
         }

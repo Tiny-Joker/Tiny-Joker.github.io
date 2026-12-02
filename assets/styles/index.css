@@ -125,6 +125,101 @@ body {
 }
 
 /* 博客模块 */
+#blog-root .blog-nav {
+    display: flex;
+    gap: 8px;
+    margin: 0 0 18px 0;
+    padding-bottom: 12px;
+    border-bottom: 1px solid #e5e5e5;
+}
+
+#blog-root .blog-nav-item {
+    padding: 6px 16px;
+    border-radius: 20px;
+    color: #6b7d90;
+    text-decoration: none;
+    font-size: 14px;
+    background: #f5f7fa;
+    transition: all 0.2s;
+}
+
+#blog-root .blog-nav-item i {
+    margin-right: 6px;
+}
+
+#blog-root .blog-nav-item:hover {
+    color: #49b1f5;
+}
+
+#blog-root .blog-nav-item.active {
+    color: #fff;
+    background: #49b1f5;
+}
+
+#blog-root .blog-sub {
+    margin: -6px 0 16px 0;
+    color: #8a97a5;
+    font-size: 13px;
+}
+
+#blog-root .note-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+#blog-root .note-item {
+    position: relative;
+    margin: 0 0 14px 0;
+    padding: 14px 18px 14px 34px;
+    background: #fff;
+    border: 1px solid #ececec;
+    border-left: 3px solid #49b1f5;
+    border-radius: 8px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
+}
+
+#blog-root .note-item::before {
+    content: "";
+    position: absolute;
+    left: 15px;
+    top: 21px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #49b1f5;
+}
+
+#blog-root .note-meta {
+    margin-bottom: 6px;
+}
+
+#blog-root .note-date {
+    font-size: 12px;
+    color: #8a97a5;
+    margin-right: 10px;
+}
+
+#blog-root .note-tag {
+    display: inline-block;
+    padding: 1px 8px;
+    border-radius: 12px;
+    font-size: 11px;
+    color: #49b1f5;
+    background: #eaf6fc;
+}
+
+#blog-root .note-body {
+    color: #4a5560;
+    font-size: 14px;
+    line-height: 1.7;
+    word-break: break-word;
+}
+
+#blog-root .note-body p {
+    margin: 0;
+}
+
 #blog-root .blog-h2 {
     margin: 0 0 14px 0;
     font-size: 22px;
