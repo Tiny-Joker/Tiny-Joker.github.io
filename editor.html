@@ -154,9 +154,12 @@
 
         <div class="card">
             <h2>一键发布到线上</h2>
-            <p class="hint" style="margin-top:0">点一下自动执行 <code>git add -A → commit → push</code>，等同你在终端手动操作。需要本机已配置好 GitHub 凭据。</p>
+            <p class="hint" style="margin-top:0">执行 <code>git add -A → commit</code>；勾选下方「同时推送」则额外执行 <code>git push</code>。</p>
             <label for="commitInput" style="margin-top:12px">提交说明</label>
             <input type="text" id="commitInput" placeholder="碎片更新" />
+            <label style="display:flex;align-items:center;gap:6px;margin-top:10px;font-size:13px;cursor:pointer">
+                <input type="checkbox" id="pushCheck" /> 同时推送到 GitHub（勾选后执行 <code>git push</code>）
+            </label>
             <div class="row" style="margin-top:12px">
                 <button class="btn-publish" id="publishBtn" disabled>发布到 GitHub</button>
             </div>
@@ -196,6 +199,7 @@
                 list: document.getElementById("list"),
                 count: document.getElementById("count"),
                 commit: document.getElementById("commitInput"),
+                pushCheck: document.getElementById("pushCheck"),
                 publish: document.getElementById("publishBtn"),
                 publishResult: document.getElementById("publishResult")
             };
@@ -408,7 +412,8 @@
 
             el.publish.addEventListener("click", async function () {
                 if (!connected) { setMsg("本地服务没连上，先运行 start-editor.bat。", "bad"); return; }
-                if (!window.confirm("确定要发布到 GitHub 吗？\n\n将执行 git add / commit / push。")) return;
+                var pushMsg = el.pushCheck.checked ? " git add / commit / push。" : " git add / commit（不 push，可稍后手动推送）。";
+                if (!window.confirm("确定要发布吗？\n\n将执行" + pushMsg)) return;
                 el.publish.disabled = true;
                 el.publish.textContent = "发布中…";
                 el.publishResult.innerHTML = '<div class="publish-step"><b>正在执行 git 命令，请稍候…</b></div>';
@@ -416,7 +421,7 @@
                     var res = await fetch("./api/publish", {
                         method: "POST",
                         headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({ message: el.commit.value.trim() || "碎片更新" })
+                        body: JSON.stringify({ message: el.commit.value.trim() || "碎片更新", push: el.pushCheck.checked })
                     });
                     if (!res.ok) throw new Error("HTTP " + res.status);
                     var result = await res.json();

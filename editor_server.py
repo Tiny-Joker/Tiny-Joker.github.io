@@ -59,8 +59,8 @@ def run_git(args, timeout=120):
         return -1, "执行异常：%s" % e
 
 
-def do_publish(message):
-    """按顺序执行 add -> commit -> push，逐步记录结果。"""
+def do_publish(message, push=False):
+    """按顺序执行 add -> commit -> push（push 可选），逐步记录结果。"""
     message = (message or "碎片更新").strip()[:100]
     steps = []
 
@@ -86,12 +86,14 @@ def do_publish(message):
     if code != 0 and "nothing to commit" not in out and "no changes added" not in out:
         return {"ok": False, "steps": steps, "msg": "提交失败（可能是 git 未配置用户名/邮箱）"}
 
-    code, out = run_git(["push", "origin", "main"], timeout=180)
-    steps.append({"name": "git push", "code": code, "out": out or "(无输出)"})
-    if code != 0:
-        return {"ok": False, "steps": steps, "msg": "推送失败（检查网络 / GitHub 凭据）"}
+    if push:
+        code, out = run_git(["push", "origin", "main"], timeout=180)
+        steps.append({"name": "git push", "code": code, "out": out or "(无输出)"})
+        if code != 0:
+            return {"ok": False, "steps": steps, "msg": "推送失败（检查网络 / GitHub 凭据）"}
+        return {"ok": True, "steps": steps, "msg": "已推送，约 1 分钟后线上可见"}
 
-    return {"ok": True, "steps": steps, "msg": "已推送，约 1 分钟后线上可见"}
+    return {"ok": True, "steps": steps, "msg": "已提交到本地，未推送（可稍后手动 push）"}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -155,7 +157,8 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:
                 payload = {}
             message = payload.get("message", "碎片更新")
-            result = do_publish(message)
+            push = bool(payload.get("push", False))
+            result = do_publish(message, push)
             self._send_json(200, result)
             return
 
