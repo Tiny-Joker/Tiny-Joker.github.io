@@ -1,5 +1,5 @@
 <!-- note|2026-12-02|TIL -->
-删除git push ，暂时还是只能手动push，应该是设置git manager时没有配置完全
+删除git push ，暂时还是只能手动push，应该是设置git manager时没有配置完全，变为一个可选框
 
 <!-- note|2026-12-02|TIL -->
 更新了本地一键发布
